@@ -62,6 +62,10 @@ npm run dev
 | 灯光编排 | `lighting` | 灯光方案 | 灯位坐标、色温设定、光束角度 |
 | 影音布置 | `audio_visual` | 影音设备 | 设备型号、安装位置、信号线路 |
 | 家具配置 | `furniture` | 家具方案 | 家具类型、摆放位置、数量需求 |
+| 家具单件 | `furniture_item` | 家具单件 | 单件编号、所属展位、保管人 |
+| 占位管理 | `occupancy` | 占位 | 占位编号、展位、关联搬移单 |
+| 通行预约 | `passage_reservation` | 通行预约 | 通道、时段、推车数 |
+| 家具搬移 | `furniture_move` | 家具搬移单 | 家具单件、源/目标展位、接收人 |
 | 导视系统 | `signage` | 导视牌 | 指示内容、安装点位、尺寸规格 |
 | 验收清单 | `checklist` | 验收项 | 验收条目、验收标准、负责班组 |
 | 变更指令 | `change_order` | 变更单 | 变更内容、影响展位、施工班组 |
@@ -76,6 +80,24 @@ npm run dev
   `frontend/src/domain/<模块>.ts`，用于承载真实业务差异并维持36题位容量。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 家具跨展位搬移
+
+家具配置按展位确认（`furniture` 的备注说明必须是有效展位）。跨展位搬移以
+家具单件（`furniture_item`）和通行预约（`passage_reservation`）出具搬移单
+（`furniture_move`），供展位编排安排下一台推车入场。
+
+- 搬移途中只能有一位当前保管人：`POST /api/exhibition/moves/{ref}/handoff`。
+- 货未搬离前源占位保持「搬移中」，不能提前当成空位：`GET /api/exhibition/occupancies/{no}`。
+- 同一占位只能由所属展位释放一次：`POST /api/exhibition/occupancies/{no}/release`。
+- 同一通道同一时段只够一辆推车，冲突时后到的预约被拦下：
+  `GET /api/exhibition/passages/conflicts`、`GET /api/exhibition/passages/{passage}/order`。
+- 按搬移状态查谁能先用通道、车到目标展位由谁接收：
+  `GET /api/exhibition/moves?move_status=搬移中`。
+- 用搬移单回查关联占位和接收人：`GET /api/exhibition/moves/{ref}/trace`。
+- 同一请求编号重送只生成一张搬移单和一个目标占位（`POST /api/exhibition/moves/issue`）。
+
+前端「搬移调度」页面（`/furniture-moves`）提供同样的查询和交接/完成操作。
 
 领域：应用开发
 子方向：web前端/全栈开发

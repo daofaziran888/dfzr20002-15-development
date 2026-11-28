@@ -14,6 +14,10 @@ from app.services.safety import SafetyService
 from app.services.lighting import LightingService
 from app.services.audio_visual import AudioVisualService
 from app.services.furniture import FurnitureService
+from app.services.furniture_item import FurnitureItemService
+from app.services.furniture_move import FurnitureMoveService
+from app.services.occupancy import OccupancyService
+from app.services.passage_reservation import PassageReservationService
 from app.services.signage import SignageService
 from app.services.checklist import ChecklistService
 from app.services.change_order import ChangeOrderService
@@ -34,6 +38,10 @@ SERVICES: dict[str, BaseModuleService] = {
     "lighting": LightingService(),
     "audio_visual": AudioVisualService(),
     "furniture": FurnitureService(),
+    "furniture_item": FurnitureItemService(),
+    "furniture_move": FurnitureMoveService(),
+    "occupancy": OccupancyService(),
+    "passage_reservation": PassageReservationService(),
     "signage": SignageService(),
     "checklist": ChecklistService(),
     "change_order": ChangeOrderService(),

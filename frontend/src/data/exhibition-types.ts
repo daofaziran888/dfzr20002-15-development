@@ -84,3 +84,68 @@ export interface HandoverResult {
   handover?: Record<string, unknown>
   validation?: Record<string, unknown>
 }
+
+export interface MoveRecord {
+  id: number
+  status: string
+  '搬移单号': string
+  '家具单件': string
+  '源展位': string
+  '目标展位': string
+  '当前保管人': string
+  '接收人': string
+  '通行预约': string
+  '源占位': string
+  '目标占位': string
+  '请求编号': string
+  [key: string]: unknown
+}
+
+export interface PassageQueueItem {
+  reservation_no: string
+  move_no: string
+  move_status: string
+  passage: string
+  window_start: string
+  window_end: string
+  cart_count: number
+  custodian: string
+  receiver: string
+  target_booth: string
+}
+
+export interface MovePassageBoard {
+  move_status: string
+  total: number
+  moves: MoveRecord[]
+  passages: {
+    passage: string
+    can_use_first: PassageQueueItem | null
+    conflict_count: number
+    reservations: PassageQueueItem[]
+  }[]
+}
+
+export interface MoveTrace {
+  ok: boolean
+  move: MoveRecord
+  item: Record<string, unknown> | null
+  reservation: Record<string, unknown> | null
+  source_occupancy: Record<string, unknown> | null
+  target_occupancy: Record<string, unknown> | null
+  receiver: string
+  custodian: string
+  source_released: boolean
+  source_is_free: boolean
+  occupancy_count: number
+}
+
+export interface FurnitureMoveIssueResult {
+  ok: boolean
+  reason: string
+  move: MoveRecord
+  created: boolean
+  idempotent: boolean
+  target_occupancy_created?: boolean
+  occupancies?: Record<string, unknown>[]
+}

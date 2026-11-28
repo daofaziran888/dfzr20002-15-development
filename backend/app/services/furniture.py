@@ -24,12 +24,12 @@ class FurnitureService(BaseModuleService):
                 errors.append("数量需求必须大于0")
         except (ValueError, AttributeError):
             errors.append("数量需求格式不正确")
-        # 跨模块校验：家具备注说明应对应有效展位
+        # 家具配置只有按展位确认：备注说明必须指向已存在的展位
         remark = str(values.get("备注说明", "")).strip()
-        if remark and remark.startswith("BOOT-"):
-            booth = store.find_booth(remark)
-            if booth is None:
-                errors.append(f"展位 {remark} 不存在，请先登记展位")
+        if not remark.startswith("BOOT-"):
+            errors.append("家具方案必须关联展位（备注说明填展位编号，如 BOOT-A01）")
+        elif store.find_booth(remark) is None:
+            errors.append(f"展位 {remark} 不存在，请先登记展位")
         return errors
 
     def validate_action(self, entry_id: int, action: str) -> tuple[bool, str]:
@@ -37,16 +37,19 @@ class FurnitureService(BaseModuleService):
             entry = store.find(self.MODULE, entry_id)
             if entry is None:
                 return False, "家具方案不存在"
-            remark = str(entry.get("备注说明", ""))
-            if remark and remark.startswith("BOOT-"):
-                # 检查该展位是否有已确认的设计方案
-                designs = store.rows("design")
-                has_design = any(
-                    d.get("status") == "已确认" and str(d.get("备注说明", "")) == remark
-                    for d in designs
-                )
-                if not has_design:
-                    return False, f"展位 {remark} 设计方案尚未审核，家具配置不可确认"
+            remark = str(entry.get("备注说明", "")).strip()
+            if not remark.startswith("BOOT-"):
+                return False, "家具方案未关联展位，不能按展位确认"
+            if store.find_booth(remark) is None:
+                return False, f"展位 {remark} 不存在，家具配置不可确认"
+            # 检查该展位是否有已确认的设计方案
+            designs = store.rows("design")
+            has_design = any(
+                d.get("status") == "已确认" and str(d.get("备注说明", "")) == remark
+                for d in designs
+            )
+            if not has_design:
+                return False, f"展位 {remark} 设计方案尚未审核，家具配置不可确认"
         return True, ""
 
     def domain_snapshot(self) -> dict[str, Any]:
@@ -59,4 +62,8 @@ class FurnitureService(BaseModuleService):
         base["booth_linked"] = sum(
             1 for r in rows if str(r.get("备注说明", "")).startswith("BOOT-")
         )
+        base["confirmed_by_booth"] = sorted({
+            str(r.get("备注说明", "")) for r in rows
+            if r.get("status") == "已确认" and str(r.get("备注说明", "")).startswith("BOOT-")
+        })
         return base

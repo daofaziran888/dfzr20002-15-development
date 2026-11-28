@@ -2,10 +2,28 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 from app.services import exhibition
 
 exhibition_router = APIRouter(prefix="/api/exhibition", tags=["跨模块引擎"])
+
+
+class FurnitureMoveIssuePayload(BaseModel):
+    values: dict = {}
+    remark: str | None = None
+
+
+class HandoffPayload(BaseModel):
+    custodian: str
+
+
+class CompleteMovePayload(BaseModel):
+    receiver: str | None = None
+
+
+class ReleaseOccupancyPayload(BaseModel):
+    booth_no: str
 
 
 @exhibition_router.get("/{booth_no}/history")
@@ -115,6 +133,81 @@ def dag_validate() -> dict:
 def safety_status(booth_no: str) -> dict:
     """展位安全巡检状态。"""
     return exhibition.check_safety_gate(booth_no)
+
+
+# ---------- 家具跨展位搬移路由 ----------
+
+@exhibition_router.post("/moves/issue")
+def issue_furniture_move(payload: FurnitureMoveIssuePayload) -> dict:
+    """以家具单件 + 通行预约出具搬移单；同一请求编号只生成一次占位。"""
+    result = exhibition.issue_furniture_move(payload.values)
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["reason"])
+    return result
+
+
+@exhibition_router.get("/moves")
+def list_furniture_moves(move_status: str | None = None) -> dict:
+    """按搬移状态查看搬移单、通道使用顺序和接收人。"""
+    return exhibition.passage_board(move_status)
+
+
+@exhibition_router.get("/moves/{move_ref}/trace")
+def trace_furniture_move(move_ref: str) -> dict:
+    """用搬移单回查关联的家具单件、占位和接收人。"""
+    result = exhibition.move_trace(move_ref)
+    if not result["ok"]:
+        raise HTTPException(status_code=404, detail=result["reason"])
+    return result
+
+
+@exhibition_router.post("/moves/{move_ref}/handoff")
+def handoff_furniture_move(move_ref: str, payload: HandoffPayload) -> dict:
+    """把单件交给唯一的当前保管人，源占位继续保持占用。"""
+    result = exhibition.handoff_furniture_move(move_ref, payload.custodian)
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["reason"])
+    return result
+
+
+@exhibition_router.post("/moves/{move_ref}/complete")
+def complete_furniture_move(move_ref: str, payload: CompleteMovePayload | None = None) -> dict:
+    """搬移完成：单件落到目标展位，源占位释放，目标占位转占用。"""
+    receiver = payload.receiver if payload else None
+    result = exhibition.complete_furniture_move(move_ref, receiver)
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["reason"])
+    return result
+
+
+@exhibition_router.get("/occupancies/{occupancy_no}")
+def occupancy_status(occupancy_no: str) -> dict:
+    """查询占位是否真正空出；搬移中的占位不能当成空位。"""
+    result = exhibition.occupancy_free(occupancy_no)
+    if not result["ok"]:
+        raise HTTPException(status_code=404, detail=result["reason"])
+    return result
+
+
+@exhibition_router.post("/occupancies/{occupancy_no}/release")
+def release_occupancy(occupancy_no: str, payload: ReleaseOccupancyPayload) -> dict:
+    """由所属展位释放占位；同一占位不能从两个展位分别释放。"""
+    result = exhibition.release_occupancy(occupancy_no, payload.booth_no)
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["reason"])
+    return result
+
+
+@exhibition_router.get("/passages/conflicts")
+def passage_conflicts(passage: str | None = None) -> dict:
+    """同一通道通行预约重叠检测，同一时段只够一辆推车通过。"""
+    return exhibition.passage_conflicts(passage)
+
+
+@exhibition_router.get("/passages/{passage}/order")
+def passage_order(passage: str) -> dict:
+    """按搬移状态返回通道使用顺序与接收人。"""
+    return exhibition.passage_order(passage)
 
 
 # ---------- 跨模块关联查询路由 ----------
